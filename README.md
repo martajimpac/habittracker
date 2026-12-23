@@ -4,6 +4,12 @@
 
 Bloom also features an **AI-powered assistant** that analyzes weekly habit statistics and provides personalized insights and recommendations. This functionality is powered by a **FastAPI backend integrated with Groq**, using the `openai/gpt-oss-120b` model.
 
+## What's new in 1.3.0
+
+**Dictate your messages to Bloom.** The assistant chat has a microphone next to the send button. It opens the phone's own voice panel, and the text lands in the message field so you can edit it before sending. Nothing is sent automatically, and Bloom neither records audio nor asks for microphone permission.
+
+Get it from [Releases](https://github.com/martajimpac/habittracker/releases/latest).
+
 ## Demo
 [▶️ Ver demo](https://github.com/user-attachments/assets/f129b16b-04d8-49d9-a925-d085b7be61ac)
 
@@ -94,6 +100,7 @@ Four Glance widgets:
 ### Habit assistant
 - Opened from Statistics. Each message includes the Monday–Sunday counts already calculated by the app
 - The phone calls `POST /api/chat` on the Render FastAPI service. The service calls Groq (`openai/gpt-oss-120b`) and returns one reply
+- Messages can be dictated with the phone's voice panel, in Spanish or English depending on the app language
 - The assistant bubble renders the reply's markdown. The thread lasts until you leave the screen
 
 ## Tech stack

@@ -81,8 +81,8 @@ android {
         applicationId = "com.marta.habittracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20261119
-        versionName = "1.2.0"
+        versionCode = 20261223
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
