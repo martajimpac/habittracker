@@ -15,7 +15,6 @@ import com.marta.habittracker.domain.model.Habit
 import com.marta.habittracker.domain.reminder.NextHabitReminder
 import com.marta.habittracker.domain.reminder.shouldSendDailyCheckIn
 import com.marta.habittracker.presentation.widgets.WidgetLaunchExtras
-import com.marta.habittracker.presentation.widgets.WidgetRefresher
 import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException

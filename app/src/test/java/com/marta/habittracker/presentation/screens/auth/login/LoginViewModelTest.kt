@@ -3,6 +3,7 @@ package com.marta.habittracker.presentation.screens.auth.login
 import android.app.Application
 import com.marta.habittracker.core.push.DeviceTokenRegistration
 import com.marta.habittracker.domain.DataResult
+import com.marta.habittracker.domain.model.User
 import com.marta.habittracker.domain.model.errors.AppError
 import com.marta.habittracker.domain.model.errors.LoginError
 import com.marta.habittracker.domain.usecase.FakeAuthRepository
@@ -143,7 +144,7 @@ class LoginViewModelTest {
 
     private fun loginViewModel(
         coordinator: LoginPromptCoordinator = LoginPromptCoordinator(),
-        loginResult: DataResult<com.marta.habittracker.domain.model.User, AppError>? = null,
+        loginResult: DataResult<User, AppError>? = null,
     ) = LoginViewModel(
         loginUseCase = LoginUseCase(
             if (loginResult == null) {
