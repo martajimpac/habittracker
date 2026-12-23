@@ -33,6 +33,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -496,6 +497,90 @@ class RecommendationViewModelTest {
         assertEquals("Here it is", turn.text)
         assertEquals(ChallengeDiscardReason.LookupFailed, turn.discard?.reason)
         assertEquals(ChatEvent.ShowError(R.string.error_no_internet), viewModel.events.first())
+    }
+
+    // CA-03, CA-04, CA-11
+    @Test
+    fun `dictation is added once to the draft, moves the cursor and is not sent`() = runTest {
+        val remote = FakeRecommendationRepository()
+        val viewModel = viewModel(habits = listOf(habit()), remote = remote)
+        advanceUntilIdle()
+        viewModel.onDraftChange("Hello Bloom,")
+
+        viewModel.onSpeechResult(SpeechInputResult.Text("how am I doing"))
+        advanceUntilIdle()
+
+        assertEquals("Hello Bloom, how am I doing", viewModel.uiState.value.draft)
+        assertEquals("Hello Bloom, how am I doing", viewModel.dictatedDraft.first())
+        assertEquals(emptyList<AssistantTurn>(), viewModel.uiState.value.messages)
+        assertEquals(0, remote.calls)
+    }
+
+    // CA-06
+    @Test
+    fun `cancelled dictation keeps the draft and shows nothing`() = runTest {
+        val viewModel = viewModel(habits = listOf(habit()), remote = FakeRecommendationRepository())
+        advanceUntilIdle()
+        viewModel.onDraftChange("Hello")
+
+        viewModel.onSpeechResult(SpeechInputResult.Cancelled)
+        advanceUntilIdle()
+
+        assertEquals("Hello", viewModel.uiState.value.draft)
+        assertEquals(null, withTimeoutOrNull(100) { viewModel.events.first() })
+        assertEquals(null, withTimeoutOrNull(100) { viewModel.dictatedDraft.first() })
+    }
+
+    // CA-07, CA-08
+    @Test
+    fun `dictation problems keep the draft and show their notice`() = runTest {
+        val viewModel = viewModel(habits = listOf(habit()), remote = FakeRecommendationRepository())
+        advanceUntilIdle()
+        viewModel.onDraftChange("Hello")
+
+        val notices = mapOf(
+            SpeechInputResult.Unavailable to R.string.chat_voice_error_unavailable,
+            SpeechInputResult.NoMatch to R.string.chat_voice_error_no_match,
+            SpeechInputResult.Failed(4) to R.string.chat_voice_error_failed,
+        )
+        notices.forEach { (result, messageRes) ->
+            viewModel.onSpeechResult(result)
+            advanceUntilIdle()
+
+            assertEquals("Hello", viewModel.uiState.value.draft)
+            assertEquals(
+                ChatEvent.ShowError(messageRes),
+                withTimeoutOrNull(100) { viewModel.events.first() },
+            )
+        }
+    }
+
+    // CA-09
+    @Test
+    fun `dictation while Bloom replies waits in the draft until it can be sent`() = runTest {
+        val reply = CompletableDeferred<Unit>()
+        val remote = FakeRecommendationRepository(block = reply)
+        val viewModel = viewModel(habits = listOf(habit()), remote = remote)
+        advanceUntilIdle()
+        viewModel.chat("How is my week?")
+
+        viewModel.onSpeechResult(SpeechInputResult.Text("And tomorrow"))
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertEquals(ChatPhase.Sending, viewModel.uiState.value.phase)
+        assertEquals("And tomorrow", viewModel.uiState.value.draft)
+        assertEquals(1, remote.calls)
+
+        reply.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("And tomorrow", viewModel.uiState.value.draft)
+
+        viewModel.send()
+        advanceUntilIdle()
+        assertEquals(2, remote.calls)
+        assertEquals("And tomorrow", remote.sent.last().last().text)
+        assertEquals("", viewModel.uiState.value.draft)
     }
 
     private suspend fun RecommendationViewModel.chat(text: String) {

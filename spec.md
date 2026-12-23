@@ -12,7 +12,7 @@ La app se llama Bloom. Sirve para crear, consultar y completar habitos personale
 - Separar siempre `*Screen` (solo ViewModel + eventos / navegacion) de `*Content` (UI pura con UiState + callbacks, sin ViewModel) para Preview, tests y reutilizacion.
 - El estado de UI no debe contener secretos persistentes por defecto.
 - Las credenciales introducidas por el usuario no deben aparecer en logs ni en representaciones persistentes del estado.
-- El login debe empezar deshabilitado hasta que email y password sean validos.
+- El login debe empezar deshabilitado hasta que email y password sean válidos.
 - Pantalla Login: fondo verde bosque (`colorScheme.primary`). El wordmark `logo` es transparente y va al inicio de la card. En modo claro las letras son verde oscuro, para que se lean sobre la card clara. En modo oscuro se usa `logo_dark`: el mismo wordmark en blanco, también transparente. El mismo wordmark, según el tema, va arriba del formulario de crear cuenta. Debajo sigue el formulario (email, password, acciones existentes).
 - Fuera de alcance en Login: Remember me, Google/Facebook u otros social logins.
 - Password reset (aprobado 2026-08-08): ver § Password reset (deep link).
@@ -21,7 +21,7 @@ La app se llama Bloom. Sirve para crear, consultar y completar habitos personale
   - UI Android implementada y conectada al flujo real, alineada con Figma: header "Friends" + botón "Add", sección retos activos (ver «Tarjeta de reto» abajo), lista de amigos (el nombre y los datos abren sus hábitos; desafiar es un botón de solo icono), solicitudes pendientes (foto y nombre de quien la envía; aceptar y rechazar son dos botones de solo icono, uno encima del otro) y bottom sheets (añadir / ver hábitos / crear reto). La hoja de añadir amigo no lleva asa ni divisor bajo el título, y cierra con un botón de solo icono.
   - **Tarjeta de reto** (`ChallengeVersusCard`, componente reutilizable). Mismo fondo que un hábito de Inicio; el color del hábito queda en el icono, el «VS», la copa y las barras. De arriba abajo: icono y nombre del hábito; las dos personas cara a cara (foto de perfil y nombre de cada una, con un «VS» grande en medio; la persona que va ganando lleva el borde de su foto y una copa del color del hábito; si van iguales no hay copa); dos barras horizontales independientes, una por persona, cada una con su nombre, su barra y su progreso numérico («Marta 10/14»); y los días restantes («Quedan 4 días»; el último día dice «Último día»). Las dos barras usan la misma escala (`scoreTotal`), así se ve quién va por delante. Si solo hay un reto, la tarjeta ocupa todo el ancho; con varios, el carrusel deja asomar la siguiente.
   - Progreso numérico (`computeChallengeScore`): en «% completado» y «todos los días», días cumplidos hasta hoy (con el tope semanal del hábito) sobre los días que pide el reto entero; en «racha», la racha actual dentro del reto sobre la duración del reto. El orden de los números coincide con el del porcentaje que decide quién gana.
-  - Textos en ingles (`strings.xml`).
+  - Textos en inglés (`strings.xml`).
   - Android usa el contrato de dominio `FriendsRepository` y `SocialRemoteDataSource` (Supabase); el `FriendsViewModel` expone el estado de la UI y recarga los datos al volver a primer plano.
   - El indicador de carga a pantalla completa solo aparece en la primera carga, cuando aún no hay datos. Las recargas posteriores (volver a primer plano, tras aceptar una solicitud o crear un reto) son silenciosas: el contenido ya cargado sigue visible y se sustituye al llegar los datos nuevos. Si una recarga falla, se mantienen los datos anteriores. Si ya hay una recarga en curso, no se lanza otra.
   - Todas las lecturas y mutaciones sociales requieren red (remote-only, online-first); no existe cache Room de friends/challenges en el MVP.
@@ -440,6 +440,16 @@ Detalle en `ai-docs/features/chat-challenges/`.
 - **Privacidad:** a Bloom no se le envía ningún dato de los amigos. Bloom solo copia el nombre que escribió la persona y la app lo busca entre sus amigos aceptados (nombre visible o usuario, sin distinguir mayúsculas ni acentos; una coincidencia exacta gana a las parciales; menos de 2 caracteres no encaja con nadie). Si no hay ninguno, hay varios o no tiene amigos, la app muestra su propio aviso en lugar del texto de Bloom (con varios, lista los nombres y pregunta a cuál) y Bloom recibe solo el motivo. Si no se pueden cargar los amigos, se ve el texto de Bloom sin tarjeta y un error.
 - Al confirmar, la app comprueba de nuevo que sigue siendo amigo (si no, error y no se crea nada). Los ids del hábito y del reto se fijan al mostrar la tarjeta, así que reintentar tras un error no duplica el reto. `createChallenge` acepta esos ids y, si el `INSERT` falla, comprueba si el reto existe antes de borrar el hábito (también protege a la hoja de Amigos si se pierde la respuesta).
 - Fuera de alcance: aceptar, rechazar, renombrar o cancelar retos desde el chat, reutilizar hábitos existentes, retar a varias personas y enviar solicitudes de amistad.
+
+#### Dictar mensajes en el chat
+
+Detalle en `ai-docs/features/chat-voice-input/`.
+
+- Junto al botón de enviar hay un micrófono que abre el panel de voz del sistema. Bloom no graba audio ni pide permiso de micrófono. Pide al panel que reconozca el idioma del chat: español si la app está en español e inglés en los demás casos.
+- La transcripción aparece en el campo de mensaje y se puede editar; nunca se envía automáticamente. Si ya había texto, se añade al final, separada por un espacio si hace falta, y el cursor queda al final. Se puede dictar mientras Bloom responde, pero el envío sigue bloqueado hasta que llegue la respuesta.
+- Cerrar el panel sin dictar no cambia el borrador ni muestra un aviso. Si no se puede abrir el panel, o este devuelve un error o no devuelve texto, el borrador no cambia y se muestra un aviso encima del campo. Los demás avisos temporales del chat usan la misma posición. Si el panel indica que se ha cancelado el dictado aunque haya fallado, Bloom lo trata como una cancelación.
+- **Privacidad:** el servicio de voz del móvil procesa el audio y, según su configuración, puede enviarlo a los servidores de su proveedor. Bloom no recibe ni guarda el audio, y no envía la transcripción a su API hasta que la persona envía el mensaje. Los logs pueden incluir el tipo de fallo, pero nunca la transcripción ni el borrador.
+- Fuera de alcance: transcribir en directo dentro del chat o en el servidor, enviar automáticamente, leer las respuestas en voz alta y dictar en otras pantallas.
 
 ### Secretos
 

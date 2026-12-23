@@ -1,5 +1,8 @@
 package com.marta.habittracker.presentation.screens.recommendations
 
+import android.content.ActivityNotFoundException
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,12 +27,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -44,8 +49,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,11 +61,15 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marta.habittracker.R
 import com.marta.habittracker.domain.model.AssistantRole
@@ -68,7 +79,13 @@ import com.marta.habittracker.domain.model.ChallengeDiscardReason
 import com.marta.habittracker.presentation.utils.ObserveAsEvents
 import kotlinx.coroutines.launch
 import com.marta.habittracker.presentation.components.HabitIconButton
+import com.marta.habittracker.presentation.theme.BloomTheme
 import com.marta.habittracker.presentation.theme.habitTopBarButtonHorizontalPadding
+import java.util.Locale
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+
+private const val TAG = "RecommendationScreen"
 
 private val UserBubbleShape = RoundedCornerShape(
     topStart = 22.dp,
@@ -95,6 +112,35 @@ fun RecommendationScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
+    val voicePrompt = stringResource(R.string.chat_voice_prompt)
+    // A second tap can arrive before the panel covers the chat. Back in the chat, the microphone
+    // always works again, even if the panel never returned a result.
+    var openingVoicePanel by remember { mutableStateOf(false) }
+    val voicePanel = rememberLauncherForActivityResult(
+        contract = remember { SpeechInputContract() },
+        onResult = viewModel::onSpeechResult,
+    )
+    LifecycleResumeEffect(Unit) {
+        openingVoicePanel = false
+        onPauseOrDispose { }
+    }
+    val openVoicePanel: () -> Unit = {
+        if (!openingVoicePanel) {
+            openingVoicePanel = true
+            try {
+                voicePanel.launch(SpeechInputRequest(speechLanguageTag(Locale.getDefault()), voicePrompt))
+            } catch (e: ActivityNotFoundException) {
+                openingVoicePanel = false
+                Log.e(TAG, "No voice panel on this device", e)
+                viewModel.onSpeechResult(SpeechInputResult.Unavailable)
+            } catch (e: SecurityException) {
+                openingVoicePanel = false
+                Log.e(TAG, "Not allowed to open the voice panel", e)
+                viewModel.onSpeechResult(SpeechInputResult.Unavailable)
+            }
+        }
+    }
+
     ObserveAsEvents(flow = viewModel.events) { event ->
         when (event) {
             is ChatEvent.ShowError -> scope.launch {
@@ -113,6 +159,8 @@ fun RecommendationScreen(
         onConfirmAction = viewModel::confirmAction,
         onCancelAction = viewModel::cancelAction,
         onOpenChallenge = onOpenChallenge,
+        onVoiceInput = openVoicePanel,
+        dictatedDraft = viewModel.dictatedDraft,
     )
 }
 
@@ -128,11 +176,12 @@ fun RecommendationContent(
     onCancelAction: (Int) -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onOpenChallenge: (String) -> Unit = {},
+    onVoiceInput: () -> Unit = {},
+    dictatedDraft: Flow<String> = emptyFlow(),
 ) {
     val scheme = MaterialTheme.colorScheme
     Scaffold(
         containerColor = scheme.surface,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
@@ -157,18 +206,25 @@ fun RecommendationContent(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            when (uiState.phase) {
-                ChatPhase.LoadingHabits -> CenteredStatus {
-                    CircularProgressIndicator(color = scheme.primary)
+            Box(modifier = Modifier.weight(1f)) {
+                when (uiState.phase) {
+                    ChatPhase.LoadingHabits -> CenteredStatus {
+                        CircularProgressIndicator(color = scheme.primary)
+                    }
+                    ChatPhase.Ready,
+                    ChatPhase.Sending,
+                    -> ChatTranscript(
+                        uiState = uiState,
+                        onConfirmAction = onConfirmAction,
+                        onCancelAction = onCancelAction,
+                        onOpenChallenge = onOpenChallenge,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
-                ChatPhase.Ready,
-                ChatPhase.Sending,
-                -> ChatTranscript(
-                    uiState = uiState,
-                    onConfirmAction = onConfirmAction,
-                    onCancelAction = onCancelAction,
-                    onOpenChallenge = onOpenChallenge,
-                    modifier = Modifier.weight(1f),
+                // Here and not in the Scaffold, so it does not cover the message field.
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
             val errorMessage = uiState.errorRes?.takeIf {
@@ -189,6 +245,8 @@ fun RecommendationContent(
                     onDraftChange = onDraftChange,
                     onSend = onSend,
                     onRetry = onRetry,
+                    onVoiceInput = onVoiceInput,
+                    dictatedDraft = dictatedDraft,
                 )
             }
         }
@@ -427,12 +485,22 @@ private fun Composer(
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
     onRetry: () -> Unit,
+    onVoiceInput: () -> Unit,
+    dictatedDraft: Flow<String>,
 ) {
+    // Only the selection and the keyboard composition live here; the text is always the draft.
+    var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
+    // Two edits can arrive before the draft recomposes, so each one is compared with the last text reported.
+    var lastText by remember(draft) { mutableStateOf(draft) }
+    ObserveAsEvents(flow = dictatedDraft) { text ->
+        field = TextFieldValue(text, TextRange(text.length))
+    }
     val scheme = MaterialTheme.colorScheme
     val canSend = !sending && draft.isNotBlank()
     val canRetry = retryAvailable && !sending && draft.isBlank()
     val sendLabel = stringResource(R.string.recommendation_send)
     val retryLabel = stringResource(R.string.recommendation_retry)
+    val voiceLabel = stringResource(R.string.chat_voice_input)
     val actionLabel = if (canRetry) retryLabel else sendLabel
     Surface(
         modifier = Modifier
@@ -447,8 +515,14 @@ private fun Composer(
             verticalAlignment = Alignment.Bottom,
         ) {
             TextField(
-                value = draft,
-                onValueChange = onDraftChange,
+                value = field.copy(text = draft),
+                onValueChange = { changed ->
+                    field = changed
+                    if (changed.text != lastText) {
+                        lastText = changed.text
+                        onDraftChange(changed.text)
+                    }
+                },
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text(
@@ -478,6 +552,19 @@ private fun Composer(
                     cursorColor = scheme.primary,
                 ),
             )
+            IconButton(
+                onClick = onVoiceInput,
+                // The end gap keeps the send button's 48 dp touch area from taking part of this one.
+                modifier = Modifier
+                    .padding(end = 4.dp, bottom = 2.dp)
+                    .size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = voiceLabel,
+                    tint = scheme.onSurfaceVariant,
+                )
+            }
             FilledIconButton(
                 onClick = {
                     when {
@@ -504,5 +591,26 @@ private fun Composer(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Preview(name = "360 dp, text 200 %", showBackground = true, widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun RecommendationContentPreview() {
+    BloomTheme {
+        RecommendationContent(
+            uiState = ChatUiState(
+                phase = ChatPhase.Ready,
+                draft = "Hola Bloom, ¿cómo voy esta semana?",
+                hasHabits = true,
+            ),
+            onBack = {},
+            onDraftChange = {},
+            onSend = {},
+            onRetry = {},
+            onConfirmAction = {},
+            onCancelAction = {},
+        )
     }
 }

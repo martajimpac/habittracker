@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 enum class ChatPhase {
@@ -95,6 +96,11 @@ class RecommendationViewModel(
     private val _events = Channel<ChatEvent>(Channel.BUFFERED)
     val events: Flow<ChatEvent> = _events.receiveAsFlow()
 
+    private val _dictatedDraft = Channel<String>(Channel.BUFFERED)
+
+    /** The draft right after a dictation, so the field can move the cursor to its end. */
+    val dictatedDraft: Flow<String> = _dictatedDraft.receiveAsFlow()
+
     init {
         viewModelScope.launch {
             habitRepository.getAllHabitsWithRecords().collect { latest ->
@@ -111,6 +117,31 @@ class RecommendationViewModel(
 
     fun onDraftChange(value: String) {
         _uiState.update { it.copy(draft = value) }
+    }
+
+    /** Adds the dictated text to the draft, or explains why there is none. Never sends the message. */
+    fun onSpeechResult(result: SpeechInputResult) {
+        when (result) {
+            is SpeechInputResult.Text -> {
+                val updated = _uiState.updateAndGet { it.copy(draft = appendDictation(it.draft, result.value)) }
+                viewModelScope.launch { _dictatedDraft.send(updated.draft) }
+            }
+            SpeechInputResult.Cancelled -> Unit
+            SpeechInputResult.NoMatch -> {
+                Log.w(TAG, "Voice input returned no text")
+                showError(R.string.chat_voice_error_no_match)
+            }
+            is SpeechInputResult.Failed -> {
+                Log.e(TAG, "Voice input failed with result code ${result.resultCode}")
+                showError(R.string.chat_voice_error_failed)
+            }
+            // The screen logs the exception, because it is the one that opens the panel.
+            SpeechInputResult.Unavailable -> showError(R.string.chat_voice_error_unavailable)
+        }
+    }
+
+    private fun showError(@StringRes messageRes: Int) {
+        viewModelScope.launch { _events.send(ChatEvent.ShowError(messageRes)) }
     }
 
     fun send() {

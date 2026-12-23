@@ -253,3 +253,19 @@ Chat challenges reuse the chat-actions pattern (tool propose_create_challenge; a
 - app/src/main/java/com/marta/habittracker/domain/usecase/MatchChallengeFriend.kt
 - app/src/main/java/com/marta/habittracker/data/repository/CreateChallengeSteps.kt
 - ai-docs/features/chat-challenges/PLAN.md
+
+## Chat voice input: system panel via ActivityResultContract, no RECORD_AUDIO
+
+- id: chat-voice-input-system-panel-via-activityresultcontract-no-20261130-114812
+- type: architecture_decision
+- status: active
+- platform: android
+- area: bloom_chat
+- date: 2026-11-30
+
+Dictation opens the system voice panel (ACTION_RECOGNIZE_SPEECH) from the Screen with SpeechInputContract, like the photo picker. The ViewModel appends the text to the draft and never sends it. No RECORD_AUDIO, no queries: opening failures are caught (ActivityNotFoundException, SecurityException). Never log the transcript or the draft. The composer keeps only selection/composition in a TextFieldValue; its text is always the draft, and a separate event channel moves the cursor to the end after a dictation. lastText (remember(draft)) avoids losing two quick edits made before recomposition. Keep the 4 dp gap between mic and send: without it, the 40 dp send button's expanded touch area cut the mic's to 44 dp. Rejected: SpeechRecognizer in the app (microphone permission) and server transcription (audio leaves the phone through Bloom, API changes).
+
+### Files
+- app/src/main/java/com/marta/habittracker/presentation/screens/recommendations/SpeechInput.kt
+- app/src/main/java/com/marta/habittracker/presentation/screens/recommendations/RecommendationScreen.kt
+- ai-docs/features/chat-voice-input/PLAN.md

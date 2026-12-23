@@ -468,6 +468,11 @@
     <string name="chat_challenge_friend_ambiguous">Several friends match “%1$s”: %2$s. Which one do you want to challenge?</string>
     <string name="chat_challenge_no_friends">You don\'t have any friends yet. Add one from Friends to challenge them.</string>
     <string name="chat_proposal_invalid">I couldn\'t prepare that proposal, so nothing was saved. Ask me again, if you like in other words.</string>
+    <string name="chat_voice_input">Dictate message</string>
+    <string name="chat_voice_prompt">Say your message to Bloom</string>
+    <string name="chat_voice_error_unavailable">Voice input can\'t be opened on this device. You can keep typing.</string>
+    <string name="chat_voice_error_no_match">No text was recognized. Try again or type your message.</string>
+    <string name="chat_voice_error_failed">Voice input failed. Try again or type your message.</string>
 
     <!-- Legacy tab keys -->
     <string name="debug_mode_active">Debug mode active</string>

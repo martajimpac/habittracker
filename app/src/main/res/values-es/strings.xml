@@ -468,6 +468,11 @@
     <string name="chat_challenge_friend_ambiguous">Varios amigos encajan con «%1$s»: %2$s. ¿A cuál quieres retar?</string>
     <string name="chat_challenge_no_friends">Aún no tienes amigos. Añade alguno desde Amigos para poder retarle.</string>
     <string name="chat_proposal_invalid">No he podido preparar esa propuesta, así que no se ha guardado nada. Pídemela de nuevo, si quieres con otras palabras.</string>
+    <string name="chat_voice_input">Dictar mensaje</string>
+    <string name="chat_voice_prompt">Di tu mensaje para Bloom</string>
+    <string name="chat_voice_error_unavailable">No se puede abrir el dictado por voz en este dispositivo. Puedes seguir escribiendo.</string>
+    <string name="chat_voice_error_no_match">No se ha reconocido ningún texto. Inténtalo de nuevo o escribe tu mensaje.</string>
+    <string name="chat_voice_error_failed">El dictado ha fallado. Inténtalo de nuevo o escribe tu mensaje.</string>
 
     <!-- Legacy tab keys -->
     <string name="debug_mode_active">Modo depuración activo</string>
